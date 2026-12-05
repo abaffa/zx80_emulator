@@ -119,9 +119,9 @@ enum CodesED
 #define M_SUB(cpu, Rg)      \
   J = MSB(cpu->registers.AF) - Rg;    \
   SET_LSB(cpu->registers.AF,           \
-    ((MSB(cpu->registers.AF) ^ Rg) & ((MSB(cpu->registers.AF) ^ LSB(J)) & 0x80 ? V_FLAG : 0) | \
+    ((MSB(cpu->registers.AF) ^ Rg) & (MSB(cpu->registers.AF) ^ LSB(J)) & 0x80 ? V_FLAG : 0) | \
     N_FLAG | -MSB(J) | ZSTable[LSB(J)] |                      \
-    ((MSB(cpu->registers.AF) ^ Rg ^ LSB(J)) & H_FLAG)));                     \
+    ((MSB(cpu->registers.AF) ^ Rg ^ LSB(J)) & H_FLAG));                     \
   SET_MSB(cpu->registers.AF, LSB(J))
 
 #define M_SBC(cpu, Rg)      \
@@ -158,16 +158,16 @@ enum CodesED
   SET_LSB(cpu->registers.AF,            \
             (LSB(cpu->registers.AF) & C_FLAG) | \
             ZSTable[MSB(Rg)] | \
-            (Rg == 0x80 ? V_FLAG : 0) | \
-            (Rg & 0x0F ? 0 : H_FLAG))
+            (MSB(Rg) == 0x80 ? V_FLAG : 0) | \
+            (MSB(Rg) & 0x0F ? 0 : H_FLAG))
 
 #define M_INC_L(cpu, Rg)    \
   SET_LSB(Rg, LSB(Rg)+1);                   \
   SET_LSB(cpu->registers.AF,            \
             (LSB(cpu->registers.AF) & C_FLAG) | \
             ZSTable[LSB(Rg)] | \
-            (Rg == 0x80 ? V_FLAG : 0) | \
-            (Rg & 0x0F ? 0 : H_FLAG));
+            (LSB(Rg) == 0x80 ? V_FLAG : 0) | \
+            (LSB(Rg) & 0x0F ? 0 : H_FLAG));
 
 /*
 #define M_DEC(cpu, Rg)       \
@@ -186,14 +186,14 @@ enum CodesED
     (N_FLAG | \
     (LSB(cpu->registers.AF) & C_FLAG) | \
     ZSTable[MSB(Rg)] | \
-    (Rg == 0x7F ? V_FLAG : 0) | \
-    ((Rg & 0x0F) == 0x0F ? H_FLAG : 0)));
+    (MSB(Rg) == 0x7F ? V_FLAG : 0) | \
+    ((MSB(Rg) & 0x0F) == 0x0F ? H_FLAG : 0)));
 
 #define M_DEC_L(cpu, Rg)       \
   SET_LSB(Rg, LSB(Rg)-1);                 \
   SET_LSB(cpu->registers.AF,            \
     (N_FLAG | (LSB(cpu->registers.AF) & C_FLAG) | ZSTable[LSB(Rg)] | \
-    (Rg == 0x7F ? V_FLAG : 0) | ((Rg & 0x0F) == 0x0F ? H_FLAG : 0)))
+    (LSB(Rg) == 0x7F ? V_FLAG : 0) | ((LSB(Rg) & 0x0F) == 0x0F ? H_FLAG : 0)))
 
 #define M_AND(cpu, Rg)   \
     SET_MSB(cpu->registers.AF, MSB(cpu->registers.AF) & Rg);  \

@@ -1,3 +1,4 @@
+#define SERVER_WEB 1
 #include <stdio.h>
 #include <conio.h>
 #include <stdlib.h>
@@ -6,6 +7,7 @@
 #ifdef __linux__
 #include <time.h>
 #include <pthread.h> 
+#include <unistd.h>
 #endif
 
 #define SDL_MAIN_HANDLED
@@ -238,20 +240,14 @@ void *run_thread(void *vargp)
 	Z80 *z80 = (Z80*)vargp;
 
 	while (running) {
-
-
-		if ((z80->registers.IFF & IFF_HALT) == 0x0) {
-			cpu_exec(*z80, z80->zx80_memory);
-		}
-		else if (z80->registers.IFF & IFF_HALT) {
-		}
-
-
-		if (z80->registers.IFF & IFF_HALT) {
-			z80->IntZ80(z80->zx80_memory, INT_IRQ);
-			z80->registers.IFF |= IFF_1;
-			z80->IntZ80(z80->zx80_memory, INT_IRQ);
-		}
+		int t = 0;
+		while (t < 310 * ZX_LINE_T)		// one 50 Hz frame
+			t += z80->z80_step();
+#if defined(_WIN32)
+		Sleep(19);
+#else
+		usleep(19000);
+#endif
 	}
 
 	return NULL;
@@ -321,6 +317,9 @@ int main(int argc, char** argv)
 	memcpy(&zx80_memory.memory[0], buf, size);
 	///////////////////////////////////////////////////////////////////////////
 
+	z80.model = size > 0x1000 ? ZX_MODEL_ZX81 : ZX_MODEL_ZX80;
+	z80.rom_size = size <= 0x1000 ? 0x1000 : 0x2000;
+	z80.key_autorelease = 1;			// web keys arrive without key up
 	z80.z80_reset();
 	zx80_keyboard_set_map(&zx80_keyboard, keyboard_map);
 	z80.zx80_memory = &zx80_memory;
@@ -331,7 +330,7 @@ int main(int argc, char** argv)
 		SDL_WINDOWPOS_UNDEFINED,
 		SDL_WINDOWPOS_UNDEFINED,
 		(ZX80_WIDTH * ZX80_WINDOW_MULTIPLIER) + (ZX80_BORDER * 2),
-		(ZX80_HEIGHT * ZX80_WINDOW_MULTIPLIER) + (ZX80_BORDER * 2),
+		((ZX80_HEIGHT + 8) * ZX80_WINDOW_MULTIPLIER) + (ZX80_BORDER * 2),	// this view draws 25 lines
 		SDL_WINDOW_SHOWN
 	);
 
@@ -348,7 +347,7 @@ int main(int argc, char** argv)
 	HANDLE myHandle = CreateThread(0, 0, run_thread, reinterpret_cast<void*>(&z80), 0, &tid);
 #else
 	pthread_t tid;
-	pthread_create(&tid, NULL, run_thread, (void *)&zx80_computer);
+	pthread_create(&tid, NULL, run_thread, (void *)&z80);
 #endif
 
 	while (1) {
@@ -380,138 +379,138 @@ int main(int argc, char** argv)
 					zx80_keyboard_down(&zx80_keyboard, vkey);
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_z))
-						z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_FEFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_x))
-						z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_FEFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_c))
-						z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_FEFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_v))
-						z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_FEFEh &= ~0x10;
 
 
 					//
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_a))
-						z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_FDFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_s))
-						z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_FDFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_d))
-						z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_FDFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_f))
-						z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_FDFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_g))
-						z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_FDFEh &= ~0x10;
 
 
 					//
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_q))
-						z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_FBFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_w))
-						z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_FBFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_e))
-						z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_FBFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_r))
-						z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_FBFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_t))
-						z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_FBFEh &= ~0x10;
 
 					//
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n1))
-						z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_F7FEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n2))
-						z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_F7FEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n3))
-						z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_F7FEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n4))
-						z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_F7FEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n5))
-						z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_F7FEh &= ~0x10;
 
 					//
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n0))
-						z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_EFFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n9))
-						z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_EFFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n8))
-						z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_EFFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n7))
-						z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_EFFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n6))
-						z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_EFFEh &= ~0x10;
 
 					//
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_p))
-						z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_DFFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_o))
-						z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_DFFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_i))
-						z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_DFFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_u))
-						z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_DFFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_y))
-						z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_DFFEh &= ~0x10;
 
 					//
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_ret))
-						z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_BFFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_l))
-						z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_BFFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_k))
-						z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_BFFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_j))
-						z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_BFFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_h))
-						z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_BFFEh &= ~0x10;
 
 					//
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_space))
-						z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x01);
+						z80.PORT_7FFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_period))
-						z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x02);
+						z80.PORT_7FFEh &= ~0x02;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_m))
-						z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x04);
+						z80.PORT_7FFEh &= ~0x04;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_n))
-						z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x08);
+						z80.PORT_7FFEh &= ~0x08;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_b))
-						z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x10);
+						z80.PORT_7FFEh &= ~0x10;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_shift))
-						z80.PORT_FEFEh = z80.PORT_FEFEh & 0xFE;
+						z80.PORT_FEFEh &= ~0x01;
 
 					if (zx80_keyboard_is_down(&zx80_keyboard, zxkey_backspace)) {
-						z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x01);
-						z80.PORT_FEFEh = z80.PORT_FEFEh & 0xFE;
+						z80.PORT_EFFEh &= ~0x01;
+						z80.PORT_FEFEh &= ~0x01;
 					}
 
 
@@ -725,138 +724,138 @@ int main(int argc, char** argv)
 			keyboard_queue.pop();
 
 			if (k.key == 'z')
-				z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_FEFEh &= ~0x02;
 
 			if (k.key == 'x')
-				z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_FEFEh &= ~0x04;
 
 			if (k.key == 'c')
-				z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_FEFEh &= ~0x08;
 
 			if (k.key == 'v')
-				z80.PORT_FEFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_FEFEh &= ~0x10;
 
 
 			//
 
 			if (k.key == 'a')
-				z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_FDFEh &= ~0x01;
 
 			if (k.key == 's')
-				z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_FDFEh &= ~0x02;
 
 			if (k.key == 'd')
-				z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_FDFEh &= ~0x04;
 
 			if (k.key == 'f')
-				z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_FDFEh &= ~0x08;
 
 			if (k.key == 'g')
-				z80.PORT_FDFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_FDFEh &= ~0x10;
 
 
 			//
 			if (k.key == 'q')
-				z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_FBFEh &= ~0x01;
 
 			if (k.key == 'w')
-				z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_FBFEh &= ~0x02;
 
 			if (k.key == 'e')
-				z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_FBFEh &= ~0x04;
 
 			if (k.key == 'r')
-				z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_FBFEh &= ~0x08;
 
 			if (k.key == 't')
-				z80.PORT_FBFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_FBFEh &= ~0x10;
 
 			//
 			if (k.key == '1')
-				z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_F7FEh &= ~0x01;
 
 			if (k.key == '2')
-				z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_F7FEh &= ~0x02;
 
 			if (k.key == '3')
-				z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_F7FEh &= ~0x04;
 
 			if (k.key == '4')
-				z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_F7FEh &= ~0x08;
 
 			if (k.key == '5')
-				z80.PORT_F7FEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_F7FEh &= ~0x10;
 
 			//
 			if (k.key == '0')
-				z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_EFFEh &= ~0x01;
 
 			if (k.key == '9')
-				z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_EFFEh &= ~0x02;
 
 			if (k.key == '8')
-				z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_EFFEh &= ~0x04;
 
 			if (k.key == '7')
-				z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_EFFEh &= ~0x08;
 
 			if (k.key == '6')
-				z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_EFFEh &= ~0x10;
 
 			//
 			if (k.key == 'p')
-				z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_DFFEh &= ~0x01;
 
 			if (k.key == 'o')
-				z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_DFFEh &= ~0x02;
 
 			if (k.key == 'i')
-				z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_DFFEh &= ~0x04;
 
 			if (k.key == 'u')
-				z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_DFFEh &= ~0x08;
 
 			if (k.key == 'y')
-				z80.PORT_DFFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_DFFEh &= ~0x10;
 
 			//
 			if (k.key == '\n' || k.key == '\r')
-				z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_BFFEh &= ~0x01;
 
 			if (k.key == 'l')
-				z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_BFFEh &= ~0x02;
 
 			if (k.key == 'k')
-				z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_BFFEh &= ~0x04;
 
 			if (k.key == 'j')
-				z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_BFFEh &= ~0x08;
 
 			if (k.key == 'h')
-				z80.PORT_BFFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_BFFEh &= ~0x10;
 
 			//
 			if (k.key == ' ')
-				z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x01);
+				z80.PORT_7FFEh &= ~0x01;
 
 			if (k.key == '.')
-				z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x02);
+				z80.PORT_7FFEh &= ~0x02;
 
 			if (k.key == 'm')
-				z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x04);
+				z80.PORT_7FFEh &= ~0x04;
 
 			if (k.key == 'n')
-				z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x08);
+				z80.PORT_7FFEh &= ~0x08;
 
 			if (k.key == 'b')
-				z80.PORT_7FFEh = ~(z80.PORT_FEFEh & 0x10);
+				z80.PORT_7FFEh &= ~0x10;
 
 			if (k.shift == 1)
-				z80.PORT_FEFEh = z80.PORT_FEFEh & 0xFE;
+				z80.PORT_FEFEh &= ~0x01;
 
 			if (k.key == (char)8) {
-				z80.PORT_EFFEh = ~(z80.PORT_FEFEh & 0x01);
-				z80.PORT_FEFEh = z80.PORT_FEFEh & 0xFE;
+				z80.PORT_EFFEh &= ~0x01;
+				z80.PORT_FEFEh &= ~0x01;
 			}
 
 
@@ -877,7 +876,7 @@ int main(int argc, char** argv)
 		unsigned short  ka;
 
 		unsigned short vram = 0x400C;
-		unsigned short char_pixel_base = 0x0E00;
+		unsigned short char_pixel_base = (unsigned short)z80.registers.I << 8;
 
 		vram = WORD(z80.RdZ80(&zx80_memory, vram), z80.RdZ80(&zx80_memory, vram + 1));
 
@@ -890,7 +889,7 @@ int main(int argc, char** argv)
 
 				unsigned char keymap_code = z80.RdZ80(&zx80_memory, vram);
 				unsigned char is_inversed = (keymap_code & 0x80) != 0;
-				unsigned short keymap_address = char_pixel_base + (keymap_code & 0x7F) * 8;
+				unsigned short keymap_address = char_pixel_base + (keymap_code & 0x3F) * 8;
 
 				bit_y = 0;
 

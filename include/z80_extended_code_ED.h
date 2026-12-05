@@ -76,11 +76,11 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
                 SET_MSB(this->registers.BC, MSB(this->registers.BC)-1);
                 this->ICount -= 21;
             }
-            while(MSB(this->registers.BC) != 0x0);//while(MSB(this->registers.BC) && (this->ICount > 0));
+            while(0);//while(MSB(this->registers.BC) && (this->ICount > 0));
             
             if(MSB(this->registers.BC)) {
                 SET_LSB(this->registers.AF, N_FLAG);
-                // ???  this->registers.PC -= 2; 
+                this->registers.PC -= 2; 
             }
             else {
                 SET_LSB(this->registers.AF, Z_FLAG | N_FLAG);
@@ -104,11 +104,11 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
                 SET_MSB(this->registers.BC, MSB(this->registers.BC)-1);
                 this->ICount -= 21;
             }
-            while(MSB(this->registers.BC) != 0x0);//while(MSB(this->registers.BC) && (this->ICount > 0));
+            while(0);//while(MSB(this->registers.BC) && (this->ICount > 0));
             
             if(MSB(this->registers.BC)) {
                 SET_LSB(this->registers.AF, N_FLAG);
-                // ???  this->registers.PC -= 2; 
+                this->registers.PC -= 2; 
             }
             else {
                 SET_LSB(this->registers.AF, Z_FLAG | N_FLAG);
@@ -158,12 +158,12 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
                 this->OutZ80(zx80_memory, this->registers.BC, I);
                 this->ICount -= 21;
             }
-            while(MSB(this->registers.BC) != 0x0);//while(MSB(this->registers.BC) && (this->ICount > 0));
+            while(0);//while(MSB(this->registers.BC) && (this->ICount > 0));
 
             if(MSB(this->registers.BC))
             {
                 SET_LSB(this->registers.AF, N_FLAG | (LSB(this->registers.HL) + I > 255 ? (C_FLAG | H_FLAG) : 0));
-                // ???  this->registers.PC -= 2;
+                this->registers.PC -= 2;
             }
             else
             {
@@ -181,12 +181,12 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
                 this->OutZ80(zx80_memory, this->registers.BC, I);
                 this->ICount -= 21;
             }
-            while(MSB(this->registers.BC) != 0x0);//while(MSB(this->registers.BC) && (this->ICount > 0));
+            while(0);//while(MSB(this->registers.BC) && (this->ICount > 0));
 
             if(MSB(this->registers.BC))
             {
                 SET_LSB(this->registers.AF, N_FLAG | (LSB(this->registers.HL) + I > 255 ? (C_FLAG | H_FLAG) : 0));
-                // ???  this->registers.PC -= 2;
+                this->registers.PC -= 2;
             }
             else
             {
@@ -308,7 +308,7 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
                 this->registers.BC -= 1;
                 this->ICount -= 21;
             }
-            while(this->registers.BC != 0x0);//while(this->registers.BC && (this->ICount > 0));
+            while(0);//while(this->registers.BC && (this->ICount > 0));
 
             SET_LSB(this->registers.AF, LSB(this->registers.AF) & ~(N_FLAG | H_FLAG | P_FLAG));
             if(this->registers.BC) 
@@ -329,7 +329,7 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
                 this->registers.BC -= 1;
                 this->ICount -= 21;
             }
-            while(this->registers.BC != 0x0);//while(this->registers.BC && (this->ICount > 0));
+            while(0);//while(this->registers.BC && (this->ICount > 0));
 
             SET_LSB(this->registers.AF, LSB(this->registers.AF) & ~(N_FLAG | H_FLAG | P_FLAG));
             if(this->registers.BC) 
@@ -402,11 +402,11 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
         case CPD:      this->debug_opcode((char *)"CPD", (char *)"Compares the value of the memory location pointed to by HL with A. Then HL is decremented and BC is decremented.");
             I = this->RdZ80(zx80_memory, this->registers.HL);
             SET_LSB(J, MSB(this->registers.AF) - I);
+            this->registers.HL -= 1;
+            this->registers.BC = this->registers.BC - 1;
             SET_LSB(this->registers.AF, 
                 N_FLAG | (LSB(this->registers.AF) & C_FLAG) | ZSTable[LSB(J)] |
                 ((MSB(this->registers.AF) ^ I ^ LSB(J)) & H_FLAG) | (this->registers.BC ? P_FLAG : 0));
-            this->registers.HL -= 1;
-            this->registers.BC = this->registers.BC - 1;
         break;
 
         case CPIR:      this->debug_opcode((char *)"CPIR", (char *)"Compares the value of the memory location pointed to by HL with A. Then HL is incremented and BC is decremented. If BC is not zero and Z is not set, this operation is repeated. Interrupts can trigger while this instruction is processing.");
@@ -414,23 +414,20 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
             {
                 I = this->RdZ80(zx80_memory, this->registers.HL);
                 SET_LSB(J, MSB(this->registers.AF) - I);
-                SET_LSB(this->registers.AF, 
-                                N_FLAG | (LSB(this->registers.AF) & C_FLAG) | ZSTable[LSB(J)] |
-                                ((MSB(this->registers.AF) ^ I ^ LSB(J)) & H_FLAG) | (this->registers.BC ? P_FLAG : 0));
                 
                 this->registers.HL += 1;
                 this->registers.BC = this->registers.BC - 1;
+                SET_LSB(this->registers.AF, 
+                                N_FLAG | (LSB(this->registers.AF) & C_FLAG) | ZSTable[LSB(J)] |
+                                ((MSB(this->registers.AF) ^ I ^ LSB(J)) & H_FLAG) | (this->registers.BC ? P_FLAG : 0));
                 this->ICount -= 21;
             }  
-            while(this->registers.BC != 0x0 && (LSB(this->registers.AF) & Z_FLAG) == 0);//&& LSB(J) && (this->ICount > 0)); //while(this->registers.BC && LSB(J));
+            while(0);//&& LSB(J) && (this->ICount > 0)); //while(this->registers.BC && LSB(J));
 
-          /*
-            
             if(this->registers.BC && LSB(J))
                 this->registers.PC -= 2;
             else
                 this->ICount += 5;
-                */
             break; 
         
         case CPDR:      this->debug_opcode((char *)"CPDR", (char *)"Compares the value of the memory location pointed to by HL with A. Then HL and BC are decremented. If BC is not zero and Z is not set, this operation is repeated. Interrupts can trigger while this instruction is processing.");
@@ -438,15 +435,15 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
             {
                 I = this->RdZ80(zx80_memory, this->registers.HL);                
                 SET_LSB(J, MSB(this->registers.AF) - I);
-                SET_LSB(this->registers.AF, 
-                        N_FLAG | (LSB(this->registers.AF) & C_FLAG) | ZSTable[LSB(J)] |
-                        ((MSB(this->registers.AF) ^ I ^ LSB(J)) & H_FLAG) | (this->registers.BC ? P_FLAG : 0));
                 
                 this->registers.HL -= 1;     
                 this->registers.BC = this->registers.BC - 1;
+                SET_LSB(this->registers.AF, 
+                        N_FLAG | (LSB(this->registers.AF) & C_FLAG) | ZSTable[LSB(J)] |
+                        ((MSB(this->registers.AF) ^ I ^ LSB(J)) & H_FLAG) | (this->registers.BC ? P_FLAG : 0));
                 this->ICount -= 21;
             }
-            while(this->registers.BC != 0x0 && (LSB(this->registers.AF) & Z_FLAG) == 0);//&& LSB(J) && (this->ICount > 0)); //while(this->registers.BC && LSB(J));
+            while(0);//&& LSB(J) && (this->ICount > 0)); //while(this->registers.BC && LSB(J));
 
             
             
@@ -465,7 +462,7 @@ void Z80::z80_exec_extended_ED(struct zx80_memory* zx80_memory)
             printf
             (
                 "[Z80 %lX] Unrecognized instruction: ED %02X at PC=%04X\n",
-                (long)this->User, this->OpZ80(zx80_memory, this->registers.PC-1),this->registers.PC-2
+                (long)this->User, this->RdZ80(zx80_memory, this->registers.PC-1),this->registers.PC-2
             );
         }
 

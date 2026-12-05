@@ -462,66 +462,66 @@ void Z80::z80_exec_main_code(unsigned char opcode, struct zx80_memory* zx80_memo
 	case CALL:       this->debug_opcode((char *)"CALL", (char *)"The current PC value +3 is pushed onto stack, then is loaded with WORD");
 		M_CALL(this, zx80_memory); break;
 	case CALL_NZ:       this->debug_opcode((char *)"CALL_NZ", (char *)"If condition Z is false, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if ((LSB(this->registers.AF) & Z_FLAG) == 0x0) { M_CALL(this, zx80_memory); }
+		if ((LSB(this->registers.AF) & Z_FLAG) == 0x0) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 	case CALL_NC:       this->debug_opcode((char *)"CALL_NC", (char *)"If condition C is false, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if ((LSB(this->registers.AF) & C_FLAG) == 0x0) { M_CALL(this, zx80_memory); }
+		if ((LSB(this->registers.AF) & C_FLAG) == 0x0) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 	case CALL_PO:       this->debug_opcode((char *)"CALL_PO", (char *)"If condition P is false, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if ((LSB(this->registers.AF) & P_FLAG) == 0x0) { M_CALL(this, zx80_memory); }
+		if ((LSB(this->registers.AF) & P_FLAG) == 0x0) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 	case CALL_P:       this->debug_opcode((char *)"CALL_P", (char *)"If condition S is false, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if ((LSB(this->registers.AF) & S_FLAG) == 0x0) { M_CALL(this, zx80_memory); }
+		if ((LSB(this->registers.AF) & S_FLAG) == 0x0) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 
 	case CALL_Z:       this->debug_opcode((char *)"CALL_Z", (char *)"If condition Z is true, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if (LSB(this->registers.AF) & Z_FLAG) { M_CALL(this, zx80_memory); }
+		if (LSB(this->registers.AF) & Z_FLAG) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 	case CALL_C:       this->debug_opcode((char *)"CALL_C", (char *)"If condition C is true, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if (LSB(this->registers.AF) & C_FLAG) { M_CALL(this, zx80_memory); }
+		if (LSB(this->registers.AF) & C_FLAG) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 	case CALL_PE:       this->debug_opcode((char *)"CALL_PE", (char *)"If condition P is true, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if (LSB(this->registers.AF) & P_FLAG) { M_CALL(this, zx80_memory); }
+		if (LSB(this->registers.AF) & P_FLAG) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 	case CALL_M:       this->debug_opcode((char *)"CALL_M", (char *)"If condition S is true, the current PC value +3 is pushed onto stack, then is loaded with WORD");
-		if (LSB(this->registers.AF) & S_FLAG) { M_CALL(this, zx80_memory); }
+		if (LSB(this->registers.AF) & S_FLAG) { this->ICount -= 7; M_CALL(this, zx80_memory); }
 		else this->registers.PC += 2; break;
 
 
 	case RET:        this->debug_opcode((char *)"RET", (char *)"The top stack entry is popped into PC");
 		M_RET(this, zx80_memory); break;
 	case RET_NZ:        this->debug_opcode((char *)"RET_NZ", (char *)"If condition Z is false, the top stack entry is popped into PC");
-		if ((LSB(this->registers.AF) & Z_FLAG) == 0x0) { M_RET(this, zx80_memory); } break;
+		if ((LSB(this->registers.AF) & Z_FLAG) == 0x0) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 	case RET_NC:        this->debug_opcode((char *)"RET_NC", (char *)"If condition C is false, the top stack entry is popped into PC");
-		if ((LSB(this->registers.AF) & C_FLAG) == 0x0) { M_RET(this, zx80_memory); } break;
+		if ((LSB(this->registers.AF) & C_FLAG) == 0x0) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 	case RET_PO:        this->debug_opcode((char *)"RET_PO", (char *)"If condition P is false, the top stack entry is popped into PC");
-		if ((LSB(this->registers.AF) & P_FLAG) == 0x0) { M_RET(this, zx80_memory); } break;
+		if ((LSB(this->registers.AF) & P_FLAG) == 0x0) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 	case RET_P:        this->debug_opcode((char *)"RET_P", (char *)"If condition S is false, the top stack entry is popped into PC");
-		if ((LSB(this->registers.AF) & S_FLAG) == 0x0) { M_RET(this, zx80_memory); } break;
+		if ((LSB(this->registers.AF) & S_FLAG) == 0x0) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 
 	case RET_Z:        this->debug_opcode((char *)"RET_Z", (char *)"If condition Z is true, the top stack entry is popped into PC");
-		if (LSB(this->registers.AF) & Z_FLAG) { M_RET(this, zx80_memory); } break;
+		if (LSB(this->registers.AF) & Z_FLAG) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 	case RET_C:        this->debug_opcode((char *)"RET_C", (char *)"If condition C is true, the top stack entry is popped into PC");
-		if (LSB(this->registers.AF) & C_FLAG) { M_RET(this, zx80_memory); } break;
+		if (LSB(this->registers.AF) & C_FLAG) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 	case RET_PE:        this->debug_opcode((char *)"RET_PE", (char *)"If condition P is true, the top stack entry is popped into PC");
-		if (LSB(this->registers.AF) & P_FLAG) { M_RET(this, zx80_memory); } break;
+		if (LSB(this->registers.AF) & P_FLAG) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 	case RET_M:        this->debug_opcode((char *)"RET_M", (char *)"If condition S is true, the top stack entry is popped into PC");
-		if (LSB(this->registers.AF) & S_FLAG) { M_RET(this, zx80_memory); } break;
+		if (LSB(this->registers.AF) & S_FLAG) { this->ICount -= 6; M_RET(this, zx80_memory); } break;
 
 	case JR:        this->debug_opcode((char *)"JR", (char *)"The signed value BYTE is added to PC. The jump is measured from the start of the instruction opcode.");
 		M_JR(this, zx80_memory); break;
 	case JR_NZ:        this->debug_opcode((char *)"JR_NZ", (char *)"If condition Z is false, the signed value BYTE is added to PC. The jump is measured from the start of the instruction opcode.");
-		if ((LSB(this->registers.AF) & Z_FLAG) == 0x0) { M_JR(this, zx80_memory); }
+		if ((LSB(this->registers.AF) & Z_FLAG) == 0x0) { this->ICount -= 5; M_JR(this, zx80_memory); }
 		else this->registers.PC++; break;
 	case JR_NC:        this->debug_opcode((char *)"JR_NC", (char *)"If condition C is false, the signed value BYTE is added to PC. The jump is measured from the start of the instruction opcode.");
-		if ((LSB(this->registers.AF) & C_FLAG) == 0x0) { M_JR(this, zx80_memory); }
+		if ((LSB(this->registers.AF) & C_FLAG) == 0x0) { this->ICount -= 5; M_JR(this, zx80_memory); }
 		else this->registers.PC++; break;
 
 	case JR_Z:        this->debug_opcode((char *)"JR_Z", (char *)"If condition Z is true, the signed value BYTE is added to PC. The jump is measured from the start of the instruction opcode.");
-		if (LSB(this->registers.AF) & Z_FLAG) { M_JR(this, zx80_memory); }
+		if (LSB(this->registers.AF) & Z_FLAG) { this->ICount -= 5; M_JR(this, zx80_memory); }
 		else this->registers.PC++; break;
 	case JR_C:        this->debug_opcode((char *)"JR_C", (char *)"If condition C is true, the signed value BYTE is added to PC. The jump is measured from the start of the instruction opcode.");
-		if (LSB(this->registers.AF) & C_FLAG) { M_JR(this, zx80_memory); }
+		if (LSB(this->registers.AF) & C_FLAG) { this->ICount -= 5; M_JR(this, zx80_memory); }
 		else this->registers.PC++; break;
 
 	case JP:        this->debug_opcode((char *)"JP", (char *)"WORD is copied to PC");
@@ -557,6 +557,7 @@ void Z80::z80_exec_main_code(unsigned char opcode, struct zx80_memory* zx80_memo
 	case DJNZ:        this->debug_opcode((char *)"DJNZ", (char *)"The B register is decremented, and if not zero, the signed value BYTE is added to PC. The jump is measured from the start of the instruction opcode.");
 		SET_MSB(this->registers.BC, MSB(this->registers.BC) - 1);
 		if (MSB(this->registers.BC) > 0) {
+			this->ICount -= 5;
 			M_JR(this, zx80_memory);
 		}
 		else this->registers.PC++;
@@ -684,16 +685,11 @@ void Z80::z80_exec_main_code(unsigned char opcode, struct zx80_memory* zx80_memo
 
 
 	case DI:      this->debug_opcode((char *)"DI", (char*)"Resets both interrupt flip-flops, thus prenting maskable interrups from triggering");
-		if (this->registers.IFF & IFF_EI) this->registers.PC += this->IBackup - 1;
-		this->registers.IFF &= ~(IFF_1 | IFF_2 | IFF_EI);
+				this->registers.IFF &= ~(IFF_1 | IFF_2 | IFF_EI);
 		break;
 	case EI:      this->debug_opcode((char *)"EI", (char*)"Sets both interrupt flip-flops, thus allowing maskable interrupts to occur. An interrupt will not occur. An interrupts will not occur until after the immediatedly following instruction.");
 		if ((this->registers.IFF & (IFF_1 | IFF_EI)) == 0x0)
-		{
 			this->registers.IFF |= IFF_2 | IFF_EI;
-			this->IBackup = this->ICount;
-			this->ICount = 1;
-		}
 		break;
 
 	case DAA:      this->debug_opcode((char *)"DAA", (char*)"Adjusts a for BCD addition and subtraction operations");
@@ -723,7 +719,7 @@ void Z80::z80_exec_main_code(unsigned char opcode, struct zx80_memory* zx80_memo
 			printf
 			(
 				"[Z80 %lX] Unrecognized instruction: %02X at PC=%04X\n",
-				(long)this->User, this->OpZ80(zx80_memory, this->registers.PC - 1), this->registers.PC - 1
+				(long)this->User, this->RdZ80(zx80_memory, this->registers.PC-1), this->registers.PC - 1
 			);
 	}
 

@@ -6,16 +6,24 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 project(zx80_emul)
 
 find_package(SDL2 CONFIG REQUIRED)
-include_directories(${SDL2_INCLUDE_DIRS})
+find_package(Threads REQUIRED)
 
-add_executable(zx80_emul 
-    src/main.cpp
-    src/z80_memory.cpp
+set(CORE_SOURCES
     src/z80.cpp
+    src/zx_tape.cpp
+    src/zx80_memory.cpp
     src/zx80_keyboard.cpp
-    src/zx80_screen.cpp
+    src/utils.cpp
+    src/tasm_opcode.cpp
 )
 
-target_include_directories(zx80_emul PUBLIC include)
+add_executable(zx80_emul src/main.cpp ${CORE_SOURCES})
+target_include_directories(zx80_emul PUBLIC include ${SDL2_INCLUDE_DIRS})
+target_link_libraries(zx80_emul PRIVATE SDL2::SDL2 SDL2::SDL2main Threads::Threads)
 
-target_link_libraries(zx80_emul PRIVATE SDL2::SDL2 SDL2::SDL2main)
+# tests: CPU exerciser (ZEXDOC/ZEXALL) and headless ZX80/ZX81 runner
+add_executable(cpm_test tests/cpm_test.cpp ${CORE_SOURCES})
+target_include_directories(cpm_test PUBLIC include)
+
+add_executable(zx_headless tests/zx_headless.cpp ${CORE_SOURCES})
+target_include_directories(zx_headless PUBLIC include)
