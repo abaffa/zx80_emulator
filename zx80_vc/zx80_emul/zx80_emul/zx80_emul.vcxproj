@@ -29,6 +29,7 @@
     <ClCompile Include="..\..\..\src\zx80_memory.cpp" />
     <ClCompile Include="..\..\..\src\zx80_keyboard.cpp" />
     <ClCompile Include="..\..\..\src\zx80_screen.cpp" />
+    <ClCompile Include="..\..\..\src\zx_tape.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\include\byte_utils.h" />
@@ -50,6 +51,7 @@
     <ClInclude Include="..\..\..\include\z80_registers.h" />
     <ClInclude Include="..\..\..\include\zx80_keyboard.h" />
     <ClInclude Include="..\..\..\include\zx80_screen.h" />
+    <ClInclude Include="..\..\..\include\zx_tape.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\zx80rom.bin">

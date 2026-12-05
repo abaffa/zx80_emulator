@@ -10,6 +10,13 @@
 
 
 using namespace std;
+
+#define ZX_MODEL_ZX80 80
+#define ZX_MODEL_ZX81 81
+#define ZX_CPU_HZ     3250000
+#define ZX_LINE_T     207          /* T-states per scanline */
+
+struct zx_tape;
                                /* LoopZ80() may return:      */
 #define INT_RST00   0x00C7     /* RST 00h                    */
 #define INT_RST08   0x00CF     /* RST 08h                    */
@@ -60,16 +67,31 @@ public:
 
     char last_op_desc[512];
 
-    unsigned char PORT_FEFEh;// = 0x0;
-    unsigned char PORT_FDFEh;// = 0x0;
-    unsigned char PORT_FBFEh;// = 0x0;
-    unsigned char PORT_F7FEh;// = 0x0;
-    unsigned char PORT_EFFEh;// = 0x0;
-    unsigned char PORT_DFFEh;// = 0x0;
-    unsigned char PORT_BFFEh;// = 0x0;
-    unsigned char PORT_7FFEh;// = 0x0;
+    // keyboard rows (written by the UI thread, read by the CPU thread)
+    volatile unsigned char PORT_FEFEh;// = 0x0;
+    volatile unsigned char PORT_FDFEh;// = 0x0;
+    volatile unsigned char PORT_FBFEh;// = 0x0;
+    volatile unsigned char PORT_F7FEh;// = 0x0;
+    volatile unsigned char PORT_EFFEh;// = 0x0;
+    volatile unsigned char PORT_DFFEh;// = 0x0;
+    volatile unsigned char PORT_BFFEh;// = 0x0;
+    volatile unsigned char PORT_7FFEh;// = 0x0;
 
 	struct zx80_memory *zx80_memory;
+
+	// ZX80 / ZX81 machine
+	int model;                    // ZX_MODEL_ZX80 or ZX_MODEL_ZX81 (hardware)
+	unsigned short rom_size;      // 0x1000 (ZX80 ROM) or 0x2000 (ZX81 ROM); RAM is everything above it
+	int hz;                       // 50 or 60 (bit 6 of port FE)
+	unsigned char nmi_enabled;    // ZX81 NMI generator (OUT FE on, OUT FD off)
+	unsigned char vsync;          // 1 during vertical sync (MIC output low)
+	int line_t;                   // T-states inside the current 207 T scanline
+	unsigned long long tstates;   // T-states since reset
+	volatile unsigned int vsync_count; // vertical syncs started (frames produced by the ROM)
+	unsigned char key_autorelease;// web build: release a key after a few reads
+	struct zx_tape *tape;         // virtual tape (NULL = none)
+
+	int z80_step();               // one instruction (or 4 T of HALT) + INT/NMI; returns T-states
 
 	void z80_init();
 	void z80_exec(struct zx80_memory* zx80_memory);
@@ -87,6 +109,8 @@ public:
 	void OutZ80(struct zx80_memory* zx80_memory, unsigned short Port, unsigned char Value);
 
 private:
+	unsigned char FetchM1(struct zx80_memory* zx80_memory);
+	void set_vsync(unsigned char on);
 	unsigned char OpZ80(struct zx80_memory* zx80_memory, unsigned short A);
 	unsigned short LoopZ80();
 

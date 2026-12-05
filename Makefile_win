@@ -3,16 +3,26 @@ FLAGS = -O3 -std=c++11
 
 
 #OBJECTS=./build/z80_memory.o ./build/zx80_keyboard.o ./build/zx80_screen.o  ./build/z80.o
-OBJECTS=./build/hw_web.o ./build/linkedlist.o ./build/queue_ll.o ./build/tasm_opcode.o ./build/utils.o ./build/zx80_memory.o ./build/zx80_keyboard.o ./build/zx80_screen.o ./build/z80.o
+OBJECTS=./build/hw_web.o ./build/linkedlist.o ./build/queue_ll.o ./build/tasm_opcode.o ./build/utils.o ./build/zx80_memory.o ./build/zx80_keyboard.o ./build/zx80_screen.o ./build/z80.o ./build/zx_tape.o
 
-all: ${OBJECTS} 
-		gcc ${FLAGS} ${INCLUDES} ./src/main.cpp ${OBJECTS} -L ./lib -lmingw32  -lwsock32 -lstdc++ -o ./bin/main.exe	
+all: dirs ${OBJECTS} 
+		gcc ${FLAGS} ${INCLUDES} ./src/main.cpp ${OBJECTS} -L ./lib -lmingw32  -lwsock32 -lstdc++ -lSDL2main -lSDL2 -o ./bin/main.exe	
 
-web_emul: ${OBJECTS} 
+web_emul: dirs ${OBJECTS} 
 		gcc ${FLAGS} ${INCLUDES} ./src/web_emul.cpp ${OBJECTS} -L ./lib -lmingw32  -lwsock32 -lstdc++ -o ./bin/web_emul.exe	
 
-web_emul_test: ${OBJECTS} 
+web_emul_test: dirs ${OBJECTS} 
 		gcc ${FLAGS} ${INCLUDES} ./src/web_emul_test.cpp ${OBJECTS} -L ./lib -lmingw32  -lwsock32 -lstdc++ -lSDL2main -lSDL2 -o ./bin/web_emul_test.exe	
+
+cpm_test: dirs ${OBJECTS}
+		gcc ${FLAGS} ${INCLUDES} ./tests/cpm_test.cpp ${OBJECTS} -lstdc++ -o ./bin/cpm_test.exe
+
+zx_headless: dirs ${OBJECTS}
+		gcc ${FLAGS} ${INCLUDES} ./tests/zx_headless.cpp ${OBJECTS} -lstdc++ -o ./bin/zx_headless.exe
+
+dirs:
+	if not exist build mkdir build
+	if not exist bin mkdir bin
 		
 ./build/hw_web.o:src/hw_web.cpp
 	gcc ${FLAGS} ${INCLUDES} ./src/hw_web.cpp -c -o ./build/hw_web.o
@@ -40,6 +50,9 @@ web_emul_test: ${OBJECTS}
 
 ./build/z80.o:src/z80.cpp
 	gcc ${FLAGS} ${INCLUDES} ./src/z80.cpp -c -o ./build/z80.o
+
+./build/zx_tape.o:src/zx_tape.cpp
+	gcc ${FLAGS} ${INCLUDES} ./src/zx_tape.cpp -c -o ./build/zx_tape.o
 
 
 clean:

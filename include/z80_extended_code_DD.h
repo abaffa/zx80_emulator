@@ -45,7 +45,7 @@ void Z80::z80_exec_extended_DDCB(struct zx80_memory* zx80_memory)
     unsigned char I; //register
     unsigned short J; //register
 
-    J = this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+    J = this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
     I = this->OpZ80(zx80_memory, this->registers.PC);
     unsigned char opcode = I;
     this->ICount -= CyclesDDCB[I];
@@ -137,7 +137,7 @@ void Z80::z80_exec_extended_DDCB(struct zx80_memory* zx80_memory)
             printf
             (
                 "[Z80 %lX] Unrecognized instruction: DD CB %02X %02X at PC=%04X\n",
-                (long)(this->User),this->OpZ80(zx80_memory, this->registers.PC-2),this->OpZ80(zx80_memory, this->registers.PC-1),this, this->registers.PC-4
+                (long)(this->User),this->RdZ80(zx80_memory, this->registers.PC-2),this->RdZ80(zx80_memory, this->registers.PC-1),this, this->registers.PC-4
             );
         }
     }
@@ -173,7 +173,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case ADD_L:         this->debug_opcode((char *)"ADD_IXl", (char *)"Adds IXl to A");
         M_ADD(this, LSB(this->registers.IX));break;
     case ADD_xHL:       this->debug_opcode((char *)"ADD_xIX+BYTE", (char *)"Adds the value pointed by (IX) plus BYTE to A");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
         M_ADD(this, I); break;
 
 
@@ -184,9 +184,9 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case INC_L:           this->debug_opcode((char *)"INC_IXl", (char *)"Adds one to IXl");
         M_INC_L(this, this->registers.IX);break;
     case INC_xHL:       this->debug_opcode((char *)"INC_xIX+BYTE", (char *)"Adds one to the memory location pointed to by IX plus BYTE.");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->RdZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->RdZ80(zx80_memory, this->registers.PC));
         M_INC_L(this, I);
-		this->WrZ80(zx80_memory,  this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC), I);
+		this->WrZ80(zx80_memory,  this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC), I);
         break;
 
     case DEC_HL:         this->debug_opcode((char *)"DEC_IX", (char *)"Subtracts one to IX");
@@ -196,9 +196,9 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case DEC_L:           this->debug_opcode((char *)"DEC_IXl", (char *)"Subtracts one to IXl");
         M_DEC_L(this, this->registers.IX);break;
     case DEC_xHL:       this->debug_opcode((char *)"DEC_xIX+BYTE", (char *)"Subtracts one from the memory location pointed to by IX plus BYTE.");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->RdZ80(zx80_memory, this->registers.PC));
-        M_INC_L(this, I);
-		this->WrZ80(zx80_memory,  this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC), I);
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->RdZ80(zx80_memory, this->registers.PC));
+        M_DEC_L(this, I);
+		this->WrZ80(zx80_memory,  this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC), I);
         break;
 
     case ADC_H:         this->debug_opcode((char *)"ADC_IXh", (char *)"Adds IXh and the carry flag to A");
@@ -206,7 +206,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case ADC_L:         this->debug_opcode((char *)"ADC_IXl", (char *)"Adds IXl and the carry flag to A");
         M_ADC(this, LSB(this->registers.IX));break;
     case ADC_xHL:      this->debug_opcode((char *)"ADC_xIX+BYTE", (char *)"Adds the value pointed to by IX plus BYTE and the carry flag to A");        
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
         M_ADC(this, I);break;
 
     case SUB_H:      this->debug_opcode((char *)"SUB_IXh", (char *)"Subtracts IXh from A");    
@@ -214,7 +214,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case SUB_L:      this->debug_opcode((char *)"SUB_IXl", (char *)"Subtracts IXl from A");    
         M_SUB(this, LSB(this->registers.IX));break;
     case SUB_xHL:       this->debug_opcode((char *)"SUB_xIX+BYTE", (char *)"Subtracts the value pointed to by IX plus BYTE from A.");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
         M_SUB(this, I);break;
 
 
@@ -223,7 +223,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case SBC_L:      this->debug_opcode((char *)"SBC_IXl", (char *)"Subtracts IXl and the carry flag from A");    
         M_SBC(this, LSB(this->registers.IX));break;
     case SBC_xHL:       this->debug_opcode((char *)"SBC_xIX+BYTE", (char *)"Subtracts the value pointed to by IX plus BYTE and the carry flag from A.");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
         M_SBC(this, I);break;
 
 
@@ -232,7 +232,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case AND_L:      this->debug_opcode((char *)"AND_IXl", (char *)"Bitwise AND on A with IXl");    
         M_AND(this, LSB(this->registers.IX));break;
     case AND_xHL:       this->debug_opcode((char *)"AND_xIX+BYTE", (char *)"Bitwise AND on A with value pointed to by IX plus BYTE");
-      I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+      I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
       M_AND(this, I);break;
 
     case XOR_H:      this->debug_opcode((char *)"XOR_IXh", (char *)"Bitwise XOR on A with IXh");    
@@ -240,15 +240,15 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case XOR_L:      this->debug_opcode((char *)"XOR_IXl", (char *)"Bitwise XOR on A with IXl");    
         M_XOR(this, LSB(this->registers.IX));break;
     case XOR_xHL:    this->debug_opcode((char *)"XOR_xIX+BYTE", (char *)"Bitwise XOR on A with value pointed to by IX plus BYTE");
-      I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+      I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
       M_XOR(this, I);break;
 
     case OR_H:      this->debug_opcode((char *)"XOR_IXh", (char *)"Bitwise OR on A with IXh");    
-        M_XOR(this, MSB(this->registers.IX));break;
+        M_OR(this, MSB(this->registers.IX));break;
     case OR_L:      this->debug_opcode((char *)"XOR_IXl", (char *)"Bitwise OR on A with IXl");    
         M_OR(this, LSB(this->registers.IX));break;
     case OR_xHL:    this->debug_opcode((char *)"XOR_xIX+BYTE", (char *)"Bitwise OR on A with value pointed to by IX plus BYTE");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
         M_OR(this, I);break;
 
     case CP_H:      this->debug_opcode((char *)"CP_IXh", (char *)"Subtracts IXh from A and affects flags according to the result. A is not modified.");    
@@ -256,7 +256,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
     case CP_L:      this->debug_opcode((char *)"CP_IXl", (char *)"Subtracts IXl from A and affects flags according to the result. A is not modified.");    
         M_CP(this, LSB(this->registers.IX));break;
     case CP_xHL:    this->debug_opcode((char *)"CP_xIX+BYTE", (char *)"Subtracts the value pointed to by IX plus BYTE from A and affects flags according to the result. A is not modified.");
-        I = this->RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC));
+        I = this->RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC));
         M_CP(this, I);break;
 
     case POP_HL:       this->debug_opcode((char *)"POP_IX", (char *)"The memory location pointed to by SP is stored into IXl and SP is incremented. The memory location pointed to by SP is stored into IXh and SP is incremented again"); 
@@ -300,7 +300,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
           break;
 
       case LD_xHL_BYTE:   this->debug_opcode_reg_byte(zx80_memory, (char *)"LD_xIXl_BYTE", (char *)"Stores BYTE to the memory location pointed to by IX plus BYTE");
-          J = this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J = this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J,this->OpZ80(zx80_memory, this->registers.PC));
           break;
 
@@ -310,7 +310,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       case LD_B_L:        this->debug_opcode((char *)"LD_B_IXl", (char *)"The content of IXl is loaded into B");
           SET_MSB(this->registers.BC, LSB(this->registers.IX));break;
       case LD_B_xHL:      this->debug_opcode((char *)"LD_B_xIX", (char *)"The contents of IX plus BYTE are loaded into B");
-          SET_MSB(this->registers.BC, RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC)));
+          SET_MSB(this->registers.BC, RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC)));
           break;
 
       case LD_C_H:        this->debug_opcode((char *)"LD_C_IXh", (char *)"The content of IXh is loaded into C");
@@ -318,7 +318,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       case LD_C_L:        this->debug_opcode((char *)"LD_C_IXl", (char *)"The content of IXl is loaded into C");
           SET_LSB(this->registers.BC, LSB(this->registers.IX));break;
       case LD_C_xHL:      this->debug_opcode((char *)"LD_C_xIX", (char *)"The contents of IX plus BYTE are loaded into C");
-          SET_LSB(this->registers.BC, RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC)));
+          SET_LSB(this->registers.BC, RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC)));
           break;
 
       case LD_D_H:        this->debug_opcode((char *)"LD_D_IXh", (char *)"The content of IXh is loaded into D");
@@ -326,7 +326,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       case LD_D_L:        this->debug_opcode((char *)"LD_D_IXl", (char *)"The content of IXl is loaded into D");
           SET_MSB(this->registers.DE, LSB(this->registers.IX));break;
       case LD_D_xHL:      this->debug_opcode((char *)"LD_D_xIX", (char *)"The contents of IX plus BYTE are loaded into D");
-          SET_MSB(this->registers.DE, RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC)));
+          SET_MSB(this->registers.DE, RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC)));
           break;
 
       case LD_E_H:        this->debug_opcode((char *)"LD_E_IXh", (char *)"The content of IXh is loaded into E");
@@ -334,7 +334,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       case LD_E_L:        this->debug_opcode((char *)"LD_E_IXl", (char *)"The content of IXl is loaded into E");
           SET_LSB(this->registers.DE, LSB(this->registers.IX));break;
       case LD_E_xHL:      this->debug_opcode((char *)"LD_E_xIX", (char *)"The contents of IX plus BYTE are loaded into E");
-          SET_LSB(this->registers.DE, RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC)));
+          SET_LSB(this->registers.DE, RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC)));
           break;
 
 
@@ -352,7 +352,7 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       case LD_H_L:        this->debug_opcode((char *)"LD_IXh_IXl", (char *)"The content of IXh is loaded into IXl");
           SET_MSB(this->registers.IX, LSB(this->registers.IX));break;
       case LD_H_xHL:      this->debug_opcode((char *)"LD_H_IXL", (char *)"Loads the value pointed to IX plus BYTE into H");
-          SET_MSB(this->registers.HL, RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC)));
+          SET_MSB(this->registers.HL, RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC)));
           break;
 
       case LD_H_A:      this->debug_opcode((char *)"LD_xIXh_A", (char *)"The contents of A are loaded into IXh");
@@ -372,32 +372,32 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       case LD_L_L:        this->debug_opcode((char *)"LD_IXl_IXl", (char *)"The content of IXl is loaded into IXl");
           SET_LSB(this->registers.IX, LSB(this->registers.IX));break;
       case LD_L_xHL:        this->debug_opcode((char *)"LD_L_xIX", (char *)"Loads the value pointed to IX plus BYTE into L");
-          SET_LSB(this->registers.HL, RdZ80(zx80_memory, this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC)));
+          SET_LSB(this->registers.HL, RdZ80(zx80_memory, this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC)));
           break;
       case LD_L_A:      this->debug_opcode((char *)"LD_xIXl_A", (char *)"The contents of A are loaded into IXl");
           SET_LSB(this->registers.IX, MSB(this->registers.AF));break;
 
       case LD_xHL_B:      this->debug_opcode((char *)"LD_xIX_B", (char *)"Stores B to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J, MSB(this->registers.BC));break;
       case LD_xHL_C:      this->debug_opcode((char *)"LD_xIX_C", (char *)"Stores C to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J,LSB(this->registers.BC));break;
       case LD_xHL_D:      this->debug_opcode((char *)"LD_xIX_D", (char *)"Stores D to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J,MSB(this->registers.DE));break;
       case LD_xHL_E:      this->debug_opcode((char *)"LD_xIX_E", (char *)"Stores E to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J, LSB(this->registers.DE));break;
       case LD_xHL_H:      this->debug_opcode((char *)"LD_xIX_H", (char *)"Stores H to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J,MSB(this->registers.HL));break;
       case LD_xHL_L:      this->debug_opcode((char *)"LD_xIX_L", (char *)"Stores L to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J, LSB(this->registers.HL));break;
 
       case LD_xHL_A:      this->debug_opcode((char *)"LD_xIX_A", (char *)"Stores A to the memory location pointed to by IX plus BYTE");
-          J=this->registers.IX + this->OpZ80(zx80_memory, this->registers.PC);
+          J=this->registers.IX + (signed char)this->OpZ80(zx80_memory, this->registers.PC);
           WrZ80(zx80_memory, J, MSB(this->registers.AF));break;
       case LD_A_H:        this->debug_opcode((char *)"LD_A_IXh", (char *)"The content of IXh is loaded into A");
           SET_MSB(this->registers.AF, MSB(this->registers.IX));break;
@@ -428,8 +428,11 @@ void Z80::z80_exec_extended_DD(struct zx80_memory* zx80_memory)
       printf
       (
           "[Z80 %lX] Unrecognized instruction: DD %02X at PC=%04X\n",
-          (long)this->User,this->OpZ80(zx80_memory, this->registers.PC-1),this->registers.PC-2
+          (long)this->User,this->RdZ80(zx80_memory, this->registers.PC-1),this->registers.PC-2
       );
+      // DD/FD before an opcode that does not use IX/IY: the prefix is ignored (4 T)
+      this->registers.PC--;
+      this->ICount -= 4;
     }
   //#undef XX
   }

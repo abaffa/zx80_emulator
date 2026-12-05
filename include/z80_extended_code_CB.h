@@ -585,7 +585,7 @@ void Z80::z80_exec_extended_CB(struct zx80_memory* zx80_memory)
             printf
             (
                 "[Z80 %lX] Unrecognized instruction: CB %02X at PC=%04X\n",
-                (long)this->User,this->OpZ80(zx80_memory, this->registers.PC-1),this->registers.PC-2
+                (long)this->User,this->RdZ80(zx80_memory, this->registers.PC-1),this->registers.PC-2
             );
         }
     }

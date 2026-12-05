@@ -10,6 +10,7 @@
 
 #include "tasm_opcode.h"
 #include "utils.h"
+#include "zx_tape.h"
 
 #include <unordered_map>
 using namespace std;
@@ -47,6 +48,20 @@ void Z80::z80_init()
 	this->registers.PC = 0;
 	//this->registers.PC = Z80_PROGRAM_LOAD_ADDRESS;
 
+	this->model = ZX_MODEL_ZX80;
+	this->rom_size = 0x1000;
+	this->hz = 50;
+	this->key_autorelease = 0;
+	this->tape = NULL;
+	this->zx80_memory = NULL;
+	this->TrapBadOps = 0;
+	this->IAutoReset = 0;
+	this->User = 0;
+	this->last_op_desc[0] = 0;
+
+	if (!DEBUG_LOG)
+		return;
+
 	char str_out[255];
 	char buff[255];
 	//	char buff2[255];
@@ -57,7 +72,7 @@ void Z80::z80_init()
 	if (fp == NULL)
 	{
 		printf("Could not found tasm80.tab file!");
-		exit(1);
+		return;
 	}
 
 	while (fscanf(fp, "%255[^\n]%*c\n", buff) != EOF) {
@@ -150,6 +165,11 @@ void Z80::z80_reset()
 	this->PORT_BFFEh = 0xFF;
 	this->PORT_7FFEh = 0xFF;
 
+	this->nmi_enabled = 0;
+	this->vsync = 0;
+	this->line_t = 0;
+	this->tstates = 0;
+	this->vsync_count = 0;
 }
 
 
@@ -167,160 +187,99 @@ unsigned char Z80::OpZ80(struct zx80_memory* zx80_memory, unsigned short A)
 	return b;
 }
 
+// Opcode fetch (M1). Above 32K the ZX80/ZX81 video hardware mirrors the fetch
+// to the lower 32K (A15 is not used for M1) and, when bit 6 of the byte is 0,
+// takes it as a character for the display and puts a NOP on the data bus.
+// Bytes with bit 6 set (HALT at the end of each display line) are executed.
+unsigned char Z80::FetchM1(struct zx80_memory* zx80_memory)
+{
+	unsigned short A = this->registers.PC;
+	unsigned char b;
 
+	if ((A & 0x8000) && this->model != 0) {		// model 0: plain Z80 (CPU tests)
+		b = zx80_memory->memory[A & 0x7FFF];
+		if ((b & 0x40) == 0)
+			b = 0x00;
+	}
+	else
+		b = zx80_memory->memory[A];
+
+	this->registers.PC++;
+	return b;
+}
+
+// 64K: ROM at 0000..rom_size-1 (read only), RAM everywhere else.
 unsigned char Z80::RdZ80(struct zx80_memory* zx80_memory, unsigned short Address) {
-	unsigned short A = Address;
-	if (A >= 0x8000)
-		A = A - 0x8000;
-	if (A >= 0x4000)
-		A = ((A - 0x4000) % 0x400) + 0x4000;
-
-	return  zx80_memory->memory[A];  //(RAM[A>>13][A&0x1FFF]); 
+	return  zx80_memory->memory[Address];
 }
 
 void Z80::WrZ80(struct zx80_memory* zx80_memory, unsigned short Address, unsigned char V)
 {
-	unsigned short A = Address;
-	if (A >= 0x8000)
-		A = A - 0x8000;
-	if (A >= 0x4000)
-		A = ((A - 0x4000) % 0x400) + 0x4000;
-	zx80_memory->memory[A] = V;
+	if (Address >= this->rom_size)
+		zx80_memory->memory[Address] = V;
 }
 
+void Z80::set_vsync(unsigned char on)
+{
+	if (on == this->vsync)
+		return;
+	this->vsync = on;
+	if (on)
+		this->vsync_count++;
+	// the cassette output (MIC) follows the video signal: low during sync
+	if (this->tape)
+		zx_tape_mic(this->tape, this, on ? 0 : 1);
+}
 
 void Z80::OutZ80(struct zx80_memory* zx80_memory, unsigned short Port, unsigned char Value) {
+	// ZX81 only: OUT (FE) switches the NMI generator on (SLOW), OUT (FD) off
+	if (this->model == ZX_MODEL_ZX81) {
+		if ((Port & 0x01) == 0) this->nmi_enabled = 1;
+		if ((Port & 0x02) == 0) this->nmi_enabled = 0;
+	}
+	// any OUT ends the vertical sync
+	this->set_vsync(0);
 }
 
-int cPORT_FEFEh = 0;
-int cPORT_FDFEh = 0;
-int cPORT_FBFEh = 0;
-int cPORT_F7FEh = 0;
-int cPORT_EFFEh = 0;
-int cPORT_DFFEh = 0;
-int cPORT_BFFEh = 0;
-int cPORT_7FFEh = 0;
-int lim_key = 2;
+// key auto-release (web build: keys arrive as single events, without key up)
+static int key_reads[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+static const int key_reads_limit[8] = { 5, 2, 2, 2, 2, 2, 2, 2 };
 
 unsigned char Z80::InZ80(unsigned short Port) {
 
 	unsigned char c = 0x7F;
 
-	if (Port == 0xFEFE) {
-		c = this->PORT_FEFEh;
+	// keyboard, cassette and 50/60 Hz: any port with A0 = 0, rows selected by A8..A15
+	if ((Port & 0x01) == 0) {
+		volatile unsigned char* rows[8] = {
+			&this->PORT_FEFEh, &this->PORT_FDFEh, &this->PORT_FBFEh, &this->PORT_F7FEh,
+			&this->PORT_EFFEh, &this->PORT_DFFEh, &this->PORT_BFFEh, &this->PORT_7FFEh
+		};
+		unsigned char high = Port >> 8;
+		int i;
 
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_FEFEh < 5) {
-			cPORT_FEFEh++;
+		c = 0x1F;
+		for (i = 0; i < 8; i++) {
+			if ((high & (1 << i)) == 0) {
+				unsigned char r = *rows[i];
+				c &= r;
+				if (this->key_autorelease && r != 0xFF) {
+					if (++key_reads[i] > key_reads_limit[i]) {
+						*rows[i] = 0xFF;
+						key_reads[i] = 0;
+					}
+				}
+			}
+		}
+		c &= 0x1F;
+		c |= 0x20;                                  // bit 5: unused, reads 1
+		if (this->hz != 60) c |= 0x40;              // bit 6: 1 = 50 Hz, 0 = 60 Hz
+		if (this->tape && zx_tape_ear(this->tape, this))
+			c |= 0x80;                              // bit 7: cassette input
 
-		}
-		else if (c < 0xFF) {
-			this->PORT_FEFEh = 0xFF;
-			cPORT_FEFEh = 0;
-		}
-#endif	
-}
-	if (Port == 0xFDFE) {
-		c = this->PORT_FDFEh;
-
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_FDFEh < lim_key) {
-			cPORT_FDFEh++;
-			
-		}
-		else if (c < 0xFF) {
- 			this->PORT_FDFEh = 0xFF;
-			cPORT_FDFEh = 0;
-		}
-#endif
-}
-	if (Port == 0xFBFE) {
-		c = this->PORT_FBFEh;
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_FBFEh < lim_key) {
-			cPORT_FBFEh++;
-
-		}
-		else if (c < 0xFF) {
-			this->PORT_FBFEh = 0xFF;
-			cPORT_FBFEh = 0;
-		}
-#endif	
-	}
-
-
-	if (Port == 0xF7FE) {
-		c = this->PORT_F7FEh;
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_F7FEh < lim_key) {
-			cPORT_F7FEh++;
-
-		}
-		else if (c < 0xFF) {
-			this->PORT_F7FEh = 0xFF;
-			cPORT_F7FEh = 0;
-		}
-#endif	
-	}
-
-
-	if (Port == 0xEFFE) {
-		c = this->PORT_EFFEh;
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_EFFEh < lim_key) {
-			cPORT_EFFEh++;
-
-		}
-		else if (c < 0xFF) {
-			this->PORT_EFFEh = 0xFF;
-			cPORT_EFFEh = 0;
-		}
-#endif	
-	}
-
-
-	if (Port == 0xDFFE) {
-		c = this->PORT_DFFEh;
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_DFFEh < lim_key) {
-			cPORT_DFFEh++;
-
-		}
-		else if (c < 0xFF) {
-			this->PORT_DFFEh = 0xFF;
-			cPORT_DFFEh = 0;
-		}
-#endif	
-	}
-
-	
-	if (Port == 0xBFFE) {
-		c = this->PORT_BFFEh;
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_BFFEh < lim_key) {
-			cPORT_BFFEh++;
-
-		}
-		else if (c < 0xFF) {
-			this->PORT_BFFEh = 0xFF;
-			cPORT_BFFEh = 0;
-		}
-#endif	
-	}
-	
-	
-	if (Port == 0x7FFE) {
-		c = this->PORT_7FFEh;
-#if SERVER_WEB == 1
-		if (c < 0xFF && cPORT_7FFEh < lim_key) {
-			cPORT_7FFEh++;
-
-		}
-		else if (c < 0xFF) {
-			this->PORT_7FFEh = 0xFF;
-			cPORT_7FFEh = 0;
-		}
-#endif	
+		// IN starts the vertical sync (on the ZX81 only while the NMI generator is off)
+		if (!(this->model == ZX_MODEL_ZX81 && this->nmi_enabled))
+			this->set_vsync(1);
 	}
 
 	return c;
@@ -415,11 +374,11 @@ void Z80::debug_opcode(char *op, char *desc) {
 void Z80::debug_opcode_reg_word(struct zx80_memory* zx80_memory, char *op, char *desc) {
 	if (DEBUG_OPCODE == 1) {
 		sprintf(this->last_op_desc, "opcode: %s_%04x\n%s\n\n", op,
-			WORD(zx80_memory->memory[this->registers.PC], zx80_memory->memory[this->registers.PC + 1]),
+			WORD(this->RdZ80(zx80_memory, this->registers.PC), this->RdZ80(zx80_memory, this->registers.PC + 1)),
 			desc);
 		//printf("%s", this->last_op_desc);
 
-		//printf("opcode: %s_%02x\n", op, WORD(this->memory.zx80_memory->memory[this->registers.PC], this->memory.zx80_memory->memory[this->registers.PC+1]));
+		//printf("opcode: %s_%02x\n", op, WORD(this->memory.this->RdZ80(zx80_memory, this->registers.PC), this->memory.zx80_memory->memory[this->registers.PC+1]));
 		//printf("%s\n\n", desc);
 	}
 }
@@ -427,23 +386,23 @@ void Z80::debug_opcode_reg_word(struct zx80_memory* zx80_memory, char *op, char 
 void Z80::debug_opcode_reg_byte(struct zx80_memory* zx80_memory, char *op, char *desc) {
 	if (DEBUG_OPCODE == 1) {
 		sprintf(this->last_op_desc, "opcode: %s_%02x\n%s\n\n", op,
-			zx80_memory->memory[this->registers.PC],
+			this->RdZ80(zx80_memory, this->registers.PC),
 			desc);
 		//printf("%s", this->last_op_desc);
 
-		//printf("opcode: %s_&01x\n", op, this->memory.zx80_memory->memory[this->registers.PC]);
+		//printf("opcode: %s_&01x\n", op, this->memory.this->RdZ80(zx80_memory, this->registers.PC));
 		//printf("%s\n\n", desc);
 	}
 }
 void Z80::debug_opcode_reg_byte_byte(struct zx80_memory* zx80_memory, char *op, char *desc) {
 	if (DEBUG_OPCODE == 1) {
 		sprintf(this->last_op_desc, "opcode: %s_%02x_%02x\n%s\n\n", op,
-			zx80_memory->memory[this->registers.PC],
-			zx80_memory->memory[this->registers.PC + 1],
+			this->RdZ80(zx80_memory, this->registers.PC),
+			this->RdZ80(zx80_memory, this->registers.PC + 1),
 			desc);
 		//printf("%s", this->last_op_desc);
 
-		//printf("opcode: %s_&01x\n", op, this->memory.zx80_memory->memory[this->registers.PC]);
+		//printf("opcode: %s_&01x\n", op, this->memory.this->RdZ80(zx80_memory, this->registers.PC));
 		//printf("%s\n\n", desc);
 	}
 }
@@ -529,8 +488,7 @@ void Z80::z80_exec(struct zx80_memory* zx80_memory)
 	//this->registers.PC += 1;
 
 
-	I = this->OpZ80(zx80_memory, this->registers.PC);
-	if (this->registers.PC - 1 >= 0xC000 && I != 0x76) I = 0;
+	I = this->FetchM1(zx80_memory);
 	if (DEBUG_LOG)
 		this->disassembly_current_opcode(zx80_memory, I);
 
@@ -622,4 +580,53 @@ void Z80::z80_exec(struct zx80_memory* zx80_memory)
 		if (J != INT_NONE)
 			this->IntZ80(zx80_memory, J);   /* Int-pt if needed */
 	}
+}
+
+
+
+// One machine step: runs one instruction (or 4 T-states of HALT), then the
+// ZX80/ZX81 interrupt sources. Returns the T-states used.
+int Z80::z80_step()
+{
+	struct zx80_memory* zx80_memory = this->zx80_memory;
+	int t;
+
+	if (this->tape)
+		zx_tape_trap(this->tape, this);
+
+	if (this->registers.IFF & IFF_HALT) {
+		// HALT executes NOPs internally: 4 T each, R keeps counting
+		t = 4;
+		this->registers.R = (this->registers.R & 0x80) | ((this->registers.R + 1) & 0x7F);
+	}
+	else {
+		unsigned char ei_pending = this->registers.IFF & IFF_EI;
+		this->ICount = 0;
+		this->z80_exec(zx80_memory);
+		t = -this->ICount;
+		if (t <= 0) t = 4;
+		// EI: interrupts are accepted only after the instruction that follows it
+		if (ei_pending && (this->registers.IFF & IFF_EI))
+			this->registers.IFF = (this->registers.IFF & ~IFF_EI) | IFF_1;
+	}
+
+	// /INT is wired to A6 of the refresh address: bit 6 of R at 0 requests an interrupt
+	if (this->model != 0 && (this->registers.R & 0x40) == 0 && (this->registers.IFF & IFF_1) && !(this->registers.IFF & IFF_EI)) {
+		this->IntZ80(zx80_memory, INT_IRQ);
+		t += 13;
+	}
+
+	// ZX81 NMI generator: one NMI per scanline (207 T) while enabled
+	this->line_t += t;
+	if (this->line_t >= ZX_LINE_T) {
+		this->line_t -= ZX_LINE_T;
+		if (this->model == ZX_MODEL_ZX81 && this->nmi_enabled) {
+			this->IntZ80(zx80_memory, INT_NMI);
+			t += 11;
+			this->line_t += 11;
+		}
+	}
+
+	this->tstates += t;
+	return t;
 }
